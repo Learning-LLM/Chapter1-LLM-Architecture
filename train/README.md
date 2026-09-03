@@ -32,3 +32,24 @@ cog submit \
 ```
 
 Checkpoints land in `./checkpoints/` under the cog run root.
+
+## Padding and loss masking
+
+`PackedTextDataset` concatenates the tokenized corpus, drops the incomplete
+tail, and splits the result into fixed-length sequences. Every target position
+is therefore a real token, so the current training loop computes
+cross-entropy over all labels without a padding mask.
+
+If training is changed to use variable-length sequences padded within each
+batch, padding must be handled in two places:
+
+1. Pass an `attention_mask` to the model so tokens cannot attend to padded
+   key positions.
+2. Set padded positions in `labels` to `-100` and use
+   `F.cross_entropy(..., ignore_index=-100)` so they do not contribute to the
+   loss.
+
+Mask labels using the batch's padding mask rather than
+`ignore_index=pad_token_id`. The GPT-2 tokenizer used here maps its padding
+token to the EOS token, so ignoring that token ID directly would also ignore
+genuine EOS targets.
